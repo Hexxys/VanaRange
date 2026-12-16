@@ -1,7 +1,7 @@
 addon.name = 'vanarange'
 addon.author = 'Hexxys'
-addon.version = '1.0.0'
-addon.desc = 'A configurable target distance gauge with automatic equipment profiles.'
+addon.version = '1.1.0'
+addon.desc = 'Target distance, sweet spots, action ranges and party buff coverage.'
 
 require('common')
 local settings = require('settings')
@@ -10,12 +10,14 @@ local im = require('imgui')
 local clock = require('socket').gettime
 local profiles = require('vrprofiles')
 local hud = require('vrhud')
+local context = require('vrcontext')
 local visibility = require('visibility')
 local cfg = settings.load(hud.defaults())
 local ui = hud.new()
 
 local function save()
     settings.save()
+    ui.nextContext, ui.actions = nil, nil
     ui.dirty = false
 end
 
@@ -66,7 +68,7 @@ ashita.events.register('command', 'vanarange_command', function(e)
         return
     elseif args == 'show' or args == 'hide' then cfg.visible = args == 'show'
     elseif args == 'lock' or args == 'unlock' then cfg.locked = args == 'lock'
-    elseif args == 'resetpos' then cfg.x, cfg.y, cfg.visible = 30, 90, true
+    elseif args == 'resetpos' then cfg.x, cfg.y, cfg.visible = 30, 90, true; cfg.partyX, cfg.partyY = 30, 300
     elseif profiles.labels[args] and args ~= 'none' then
         cfg.profile = args
         message('Profile: ' .. profiles.labels[args])
@@ -87,10 +89,13 @@ ashita.events.register('d3d_present', 'vanarange_present', function()
     local mem = AshitaCore:GetMemoryManager()
     equipment(mem, now)
     local profile = cfg.profile == 'auto' and (ui.gear.active or 'none') or cfg.profile
+    local hidden = visibility.ShouldHide(cfg)
+    if not hidden or (ui.open[1] and ui.preview) then context.poll(ui,cfg,mem,readSlot,now)
+    else ui.nextContext = nil end
     local distance, targetId
     if ui.open[1] and ui.preview then
         distance, targetId, profile = ui.sample, 'preview', ui.example
-    elseif not visibility.ShouldHide(cfg) and (profile ~= 'none' or not cfg.hide_unknown) then
+    elseif not hidden and (profile ~= 'none' or not cfg.hide_unknown or (ui.actions and #ui.actions > 0)) then
         local index = mem:GetTarget():GetTargetIndex(0)
         local target = index and index > 0 and GetEntity(index) or nil
         distance = profiles.distance(target)
@@ -101,8 +106,10 @@ ashita.events.register('d3d_present', 'vanarange_present', function()
     else
         ui.marker.key, ui.drag = nil, nil
     end
+    if not hidden and ui.radius and #ui.members > 0 then hud.party(ui,cfg)
+    else ui.partyDrag = nil end
     if ui.open[1] then hud.settings(ui, cfg) else ui.preview = false end
-    if ui.dirty and not ui.drag and (not ui.open[1] or not im.IsAnyItemActive()) then save() end
+    if ui.dirty and not ui.drag and not ui.partyDrag and (not ui.open[1] or not im.IsAnyItemActive()) then save() end
 end)
 
 ashita.events.register('unload', 'vanarange_unload', function()
