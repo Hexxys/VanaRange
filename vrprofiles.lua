@@ -51,9 +51,9 @@ end
 
 -- HorizonXI's ranged attack limit is independent of the gauge scale.
 local maxRange = 25
-function M.evaluate(distance, band)
+function M.evaluate(distance, band, maximum)
     if not band then return 'neutral', '' end
-    if distance > maxRange then return 'outside', 'Out of range' end
+    if distance > (maximum or maxRange) then return 'outside', 'Out of range' end
     if distance < band[1] then return 'near', 'Too close' end
     if distance > band[2] then return 'far', 'Too far' end
     return 'inside', 'Sweet spot'

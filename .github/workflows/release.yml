@@ -21,7 +21,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/addons/vanarange
-          cp vanarange.lua vrprofiles.lua visibility.lua vrhud.lua README.md dist/addons/vanarange/
+          cp vanarange.lua vrprofiles.lua vrcontext.lua visibility.lua vrhud.lua README.md dist/addons/vanarange/
           cd dist
           zip -r "VanaRange-${GITHUB_REF_NAME}.zip" addons/vanarange
       - uses: softprops/action-gh-release@v2

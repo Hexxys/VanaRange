@@ -1,6 +1,7 @@
 local im = require('imgui')
 local bit = require('bit')
 local profiles = require('vrprofiles')
+local context = require('vrcontext')
 local hud = {}
 local palette = {
     { 'background', 'Background', {0.045, 0.067, 0.105, 0.9} },
@@ -23,6 +24,7 @@ function hud.defaults()
     }
     for k, v in pairs(profiles.bounds) do c.bands[k] = copy(v) end
     for _, p in ipairs(palette) do c.colors[p[1]] = copy(p[3]) end
+    context.defaults(c)
     return c
 end
 function hud.new()
@@ -35,13 +37,33 @@ local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_NoMove,
 local function text(draw, x, y, color, label)
     draw:AddText({x, y}, im.GetColorU32(color), label)
 end
-local function gauge(draw, cfg, x, y, width, band, value, markerColor)
+-- Place labels in separate lanes when nearby ticks would overlap.
+local function tickLayout(actions, width, limit)
+    local lanes = {}
+    for _, a in ipairs(actions) do
+        local size = im.CalcTextSize(a.short)
+        a.x = width * a.limit / limit
+        a.left = math.max(0, math.min(width-size, a.x-size/2))
+        local lane = 1
+        while lanes[lane] and lanes[lane] > a.left do lane = lane + 1 end
+        a.lane, lanes[lane] = lane, a.left + size + 5
+    end
+    return #lanes
+end
+
+local function gauge(draw, cfg, x, y, width, band, value, markerColor, limit, ticks, distance, line)
     local c, h = cfg.colors, cfg.height
-    local limit = math.max(cfg.limit, band and band[2] or 0)
     local unit = width / limit
     draw:AddRectFilled({x, y}, {x + width, y + h}, im.GetColorU32(c.track), h / 2)
     if band then
         draw:AddRectFilled({x + band[1] * unit, y}, {x + band[2] * unit, y + h}, im.GetColorU32(c.band), 1)
+    end
+    if ticks then
+        for _, a in ipairs(ticks) do
+            local color = distance <= a.limit and c.inside or c.far
+            draw:AddLine({x+a.x,y-2}, {x+a.x,y+h+3}, im.GetColorU32(color), 2)
+            text(draw, x+a.left, y+h+5+(a.lane-1)*line, color, a.short)
+        end
     end
     local mx = x + math.min(value, limit) * unit
     local col = im.GetColorU32(markerColor or c.marker)
@@ -54,7 +76,7 @@ local statusColors = {near='near', far='near', outside='far', inside='inside', n
 
 function hud.draw(ui, cfg, distance, target, profile, now)
     local c, band = cfg.colors, cfg.bands[profile]
-    local status, caption = profiles.evaluate(distance, band)
+    local status, caption = profiles.evaluate(distance, band, cfg.actions['Ranged attack'].limit)
     local color = c[statusColors[status]]
     local value = profiles.marker(ui.marker, distance, tostring(target) .. profile, status, now, cfg.smooth)
     local label = ('%.1f y'):format(distance)
@@ -78,6 +100,21 @@ function hud.draw(ui, cfg, distance, target, profile, now)
         w, h = im.CalcTextSize(preview and 'Demo  000.0 y' or '000.0 y'), line
         w = math.max(w, labelWidth)
     end
+    local actions = ui.actions
+    local ticks = not minimal and cfg.indicators == 'Ticks' and actions or nil
+    local limit = math.max(cfg.limit, band and band[2] or 0)
+    local base = h
+    if actions and #actions > 0 then
+        if ticks then
+            limit = math.max(limit, ticks[#ticks].limit)
+            h = h + tickLayout(ticks, standard and w or w-reserve, limit)*line + 6
+        else
+            for _, a in ipairs(actions) do
+                w = math.max(w, im.CalcTextSize(a.name) + im.CalcTextSize('Out  00.0 y') + 18)
+            end
+            h = h + #actions*(line+3) + 5
+        end
+    end
     im.PushStyleColor(ImGuiCol_WindowBg, c.background)
     im.PushStyleVar(ImGuiStyleVar_WindowPadding, {10, 8})
     im.PushStyleVar(ImGuiStyleVar_WindowRounding, 7)
@@ -87,17 +124,27 @@ function hud.draw(ui, cfg, distance, target, profile, now)
     if im.Begin('VanaRange##distance', ui.shown, cfg.locked and bit.bor(flags, ImGuiWindowFlags_NoInputs) or flags) then
         local x, y = im.GetCursorScreenPos()
         local draw = im.GetWindowDrawList()
-        local row = standard and y or y + (h - line) / 2
+        local row = standard and y or y + (base - line) / 2
         if label ~= '' then text(draw, x + w - labelWidth, row, color, label) end
         if standard then
             if title ~= '' then text(draw, x, y, c.neutral, title) end
-            gauge(draw, cfg, x, y + header + 9, w, band, value)
+            gauge(draw, cfg, x, y + header + 9, w, band, value, nil, limit, ticks, distance, line)
             if band then
-                text(draw, x, y + h - line, color, caption)
-                text(draw, x + w - im.CalcTextSize(limits), y + h - line, c.neutral, limits)
+                text(draw, x, y + (ticks and h or base) - line, color, caption)
+                text(draw, x + w - im.CalcTextSize(limits), y + (ticks and h or base) - line, c.neutral, limits)
             end
         elseif not minimal then
-            gauge(draw, cfg, x, y + (h - cfg.height) / 2 + 2, w - reserve, band, value, label == '' and band and color or nil)
+            gauge(draw, cfg, x, y + (base - cfg.height) / 2 + 2, w - reserve, band, value,
+                label == '' and band and color or nil, limit, ticks, distance, line)
+        end
+        if actions and not ticks then
+            for i, a in ipairs(actions) do
+                local ty = y + base + 5 + (i-1)*(line+3)
+                local inside = distance <= a.limit
+                local reach = ('%s  %.1f y'):format(inside and 'In' or 'Out', a.limit)
+                text(draw, x, ty, c.neutral, a.name)
+                text(draw, x+w-im.CalcTextSize(reach), ty, inside and c.inside or c.far, reach)
+            end
         end
         im.InvisibleButton('##move', {w, h})
         if not cfg.locked and im.IsItemClicked(1) then ui.open[1] = true end
@@ -110,6 +157,48 @@ function hud.draw(ui, cfg, distance, target, profile, now)
     else ui.drag = nil end
     im.End()
     im.PopStyleVar(3)
+    im.PopStyleColor()
+    im.PopFont()
+end
+
+function hud.party(ui, cfg)
+    local c = cfg.colors
+    im.PushFont(im.GetFont(), im.GetFontSize() * cfg.scale)
+    local line = im.GetTextLineHeight()+4
+    local title = ('%s   %.1f y'):format(ui.buff, ui.radius)
+    local w = math.max(cfg.width, im.CalcTextSize(title)+10)
+    for _, member in ipairs(ui.members) do
+        w = math.max(w, im.CalcTextSize(member.name)+im.CalcTextSize('Out  000.0 y')+18)
+    end
+    local h = line*(#ui.members+1)+3
+    im.PushStyleColor(ImGuiCol_WindowBg, c.background)
+    im.PushStyleVar(ImGuiStyleVar_WindowPadding, {10,8})
+    im.PushStyleVar(ImGuiStyleVar_WindowRounding, 7)
+    im.SetNextWindowPos({cfg.partyX,cfg.partyY}, ImGuiCond_Always)
+    im.SetNextWindowSize({math.ceil(w+20),math.ceil(h+16)}, ImGuiCond_Always)
+    if im.Begin('VanaRange##party', ui.shown, cfg.locked and bit.bor(flags, ImGuiWindowFlags_NoInputs) or flags) then
+        local draw = im.GetWindowDrawList()
+        local x,y = im.GetCursorScreenPos()
+        text(draw,x,y,c.neutral,title)
+        for i, member in ipairs(ui.members) do
+            local d = member.distance
+            local inside = d and d <= ui.radius
+            local color = not d and c.neutral or inside and c.inside or c.far
+            local status = d and ('%s  %.1f y'):format(inside and 'In' or 'Out',d) or 'Unknown'
+            text(draw,x,y+i*line+3,c.neutral,member.name)
+            text(draw,x+w-im.CalcTextSize(status),y+i*line+3,color,status)
+        end
+        im.InvisibleButton('##moveParty',{w,h})
+        if not cfg.locked and im.IsItemClicked(1) then ui.open[1] = true end
+        if not cfg.locked and im.IsItemActive() then
+            local mx,my = im.GetMousePos()
+            ui.partyDrag = ui.partyDrag or {mx-cfg.partyX,my-cfg.partyY}
+            cfg.partyX, cfg.partyY = math.max(0,math.floor(mx-ui.partyDrag[1])), math.max(0,math.floor(my-ui.partyDrag[2]))
+            ui.dirty = true
+        else ui.partyDrag = nil end
+    else ui.partyDrag = nil end
+    im.End()
+    im.PopStyleVar(2)
     im.PopStyleColor()
     im.PopFont()
 end
@@ -148,6 +237,62 @@ local layouts = { 'Standard', 'Compact', 'Minimal' }
 local function choose(ui, cfg, key, label, keys)
     local selected = selectOne(label, cfg[key], keys)
     if selected ~= cfg[key] then cfg[key], ui.dirty = selected, true end
+end
+
+local filters = {'Auto'}
+for _,job in ipairs(context.filters) do table.insert(filters, job) end
+
+local function actionSettings(ui,cfg)
+    choose(ui,cfg,'indicators','Target indicators',{'Off','Rows','Ticks'})
+    if cfg.layout == 'Minimal' and cfg.indicators == 'Ticks' then
+        im.TextUnformatted('Minimal has no gauge. It shows rows.')
+    end
+    im.Separator()
+    ui.action = selectOne('Edit action',ui.action or context.keys[1],context.keys)
+    local a
+    for _, entry in ipairs(context.actions) do
+        if entry[1] == ui.action then a = entry; break end
+    end
+    local rule = cfg.actions[ui.action]
+    im.PushID(ui.action)
+    if not a[4] then
+        local name = {rule.name}
+        im.SetNextItemWidth(190)
+        if im.InputText('Name',name,32,0) then rule.name, ui.dirty = name[1], true end
+    end
+    choose(ui,rule,'filter','Show for',a[4] and filters or context.filters)
+    slider(ui,rule,'limit','Maximum',0.1,50,'%.1f y',true)
+    im.TextUnformatted('Tick: '..a[2]..(a[4] and '    Auto: '..a[4] or ''))
+    if im.Button('Reset action') then
+        rule.name, rule.limit, rule.filter = a[1], a[3], a[4] and 'Auto' or 'Off'
+        ui.dirty = true
+    end
+    im.PopID()
+    im.Separator()
+    im.TextUnformatted('Matches main or support job. Distance only.')
+    im.TextUnformatted('Ranged attack sets the red cutoff in all modes.')
+end
+
+local function partySettings(ui,cfg)
+    choose(ui,cfg,'partyMode','Party coverage',{'Off','Auto','Phantom Roll','Songs','Custom'})
+    if cfg.partyMode == 'Off' then return end
+    if cfg.partyMode == 'Auto' then im.TextUnformatted('COR or BRD, main job first.') end
+    if cfg.partyMode == 'Auto' or cfg.partyMode == 'Phantom Roll' then
+        im.Separator()
+        choose(ui,cfg,'ringMode',"Luzaf's Ring",{'Auto','On','Off'})
+        slider(ui,cfg,'rollRadius','Roll',0.1,50,'%.1f y',true)
+        slider(ui,cfg,'ringRadius','Roll with ring',0.1,50,'%.1f y',true)
+    end
+    if cfg.partyMode == 'Auto' or cfg.partyMode == 'Songs' then
+        im.Separator()
+        slider(ui,cfg,'songRadius','Voice / wind',0.1,50,'%.1f y',true)
+        slider(ui,cfg,'stringRadius','String',0.1,50,'%.1f y',true)
+        im.TextUnformatted('Set string radius for your skill and song.')
+    end
+    if cfg.partyMode == 'Custom' then slider(ui,cfg,'customRadius','Radius',0.1,50,'%.1f y',true) end
+    im.Separator()
+    im.TextUnformatted('Other party members only. No target needed.')
+    if im.Button('Reset party position') then cfg.partyX,cfg.partyY,ui.dirty = 30,300,true end
 end
 
 local function ranges(ui, cfg)
@@ -258,6 +403,8 @@ function hud.settings(ui, cfg)
                 im.EndTabItem()
             end
             if im.BeginTabItem('Ranges') then ranges(ui, cfg); im.EndTabItem() end
+            if im.BeginTabItem('Actions') then actionSettings(ui,cfg); im.EndTabItem() end
+            if im.BeginTabItem('Party') then partySettings(ui,cfg); im.EndTabItem() end
             if im.BeginTabItem('Equipment') then gear(ui, cfg); im.EndTabItem() end
             if im.BeginTabItem('Colors') then
                 for _, entry in ipairs(palette) do editColor(ui, cfg.colors, entry) end
