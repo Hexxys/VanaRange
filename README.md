@@ -43,6 +43,8 @@ Open **/vr > Party**. The panel starts off. **Auto** follows COR or BRD, preferr
 * [Songs](https://horizonffxi.wiki/Distance) default to 10 yalms for voice and wind. Equipping a string instrument selects a separate estimate starting at 10. Set it for the song and skill you use.
 * The panel lists up to five other party members in party order with job, name, distance and In/Out. Unknown means no trustworthy local reading, including members in another zone. The panel hides when solo. It works without a target and does not change your selection.
 
+**Hide out of range** removes members known to be beyond the selected radius. **Hide unknown** removes members without a reliable distance. Both default to off. Enable both to show only confirmed in-range readings. The panel disappears when no rows remain and returns automatically when someone qualifies.
+
 Coverage is an estimate at your current position. Check both intended recipients and anyone you want to exclude before using a buff. Movement, latency and equipment swaps can change the result.
 
 ## Starting profiles

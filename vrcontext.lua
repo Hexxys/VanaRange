@@ -29,6 +29,7 @@ function M.defaults(c)
     c.partyMode, c.partyX, c.partyY = 'Off', 30, 300
     c.rollRadius, c.ringRadius, c.songRadius, c.stringRadius, c.customRadius = 8, 16, 10, 10, 10
     c.ringMode = 'Auto'
+    c.partyHideOut, c.partyHideUnknown = false, false
 end
 
 function M.matches(entry, rule, main, sub)
@@ -78,7 +79,7 @@ end
 
 -- The indices are for the local party only. A slot can outlive its entity during
 -- zoning, so require the same zone, matching server ID and a rendered entity.
-function M.members(party, entities, getEntity)
+function M.members(party, entities, getEntity, cfg, radius)
     local rows = {}
     if not party then return rows end
     local zone = party:GetMemberZone(0)
@@ -88,7 +89,6 @@ function M.members(party, entities, getEntity)
             local row = {name=party:GetMemberName(slot) or ('Party '..slot)}
             local job = M.jobs[party:GetMemberMainJob(slot)]
             if job then row.name = job .. '  ' .. row.name end
-            rows[#rows+1] = row
             if entities and zone and zone > 0 and party:GetMemberZone(slot) == zone
                 and id and id > 0 and idx and idx > 0 and idx < 0x900 then
                 local entity = getEntity(idx)
@@ -96,6 +96,11 @@ function M.members(party, entities, getEntity)
                     local flags = entities:GetRenderFlags0(idx) or 0
                     if bit.band(flags,0x4200) == 0x200 then row.distance = profiles.distance(entity) end
                 end
+            end
+            if row.distance == nil then
+                if not cfg.partyHideUnknown then rows[#rows+1] = row end
+            elseif not cfg.partyHideOut or row.distance <= radius then
+                rows[#rows+1] = row
             end
         end
     end
@@ -121,6 +126,6 @@ function M.poll(ui, cfg, mem, readSlot, now)
     local ring = roll and cfg.ringMode == 'Auto' and inv
         and (readSlot(inv,13) == 15810 or readSlot(inv,14) == 15810)
     ui.radius, ui.buff = M.radius(cfg, main, sub, ui.skill, ring)
-    if ui.radius then ui.members = M.members(mem:GetParty(), mem:GetEntity(), GetEntity) end
+    if ui.radius then ui.members = M.members(mem:GetParty(), mem:GetEntity(), GetEntity, cfg, ui.radius) end
 end
 return M

@@ -291,6 +291,8 @@ local function partySettings(ui,cfg)
     end
     if cfg.partyMode == 'Custom' then slider(ui,cfg,'customRadius','Radius',0.1,50,'%.1f y',true) end
     im.Separator()
+    check(ui,cfg,'partyHideOut','Hide out of range')
+    check(ui,cfg,'partyHideUnknown','Hide unknown')
     im.TextUnformatted('Other party members only. No target needed.')
     if im.Button('Reset party position') then cfg.partyX,cfg.partyY,ui.dirty = 30,300,true end
 end
