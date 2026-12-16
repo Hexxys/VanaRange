@@ -7,9 +7,9 @@ local palette = {
     { 'neutral', 'Text', {0.91, 0.94, 0.99, 1} },
     { 'track', 'Track', {0.25, 0.30, 0.38, 1} },
     { 'band', 'Preferred band', {0.24, 0.75, 0.63, 1} },
-    { 'inside', 'In range', {0.46, 0.94, 0.76, 1} },
-    { 'near', 'Too close', {1, 0.75, 0.36, 1} },
-    { 'far', 'Too far', {1, 0.49, 0.48, 1} },
+    { 'inside', 'Sweet spot', {0.46, 0.94, 0.76, 1} },
+    { 'near', 'Outside sweet spot', {1, 0.75, 0.36, 1} },
+    { 'far', 'Out of range', {1, 0.49, 0.48, 1} },
     { 'marker', 'Marker', {1, 1, 1, 1} },
 }
 local function copy(t) return T{ unpack(t) } end
@@ -35,7 +35,7 @@ local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_NoMove,
 local function text(draw, x, y, color, label)
     draw:AddText({x, y}, im.GetColorU32(color), label)
 end
-local function gauge(draw, cfg, x, y, width, band, value)
+local function gauge(draw, cfg, x, y, width, band, value, markerColor)
     local c, h = cfg.colors, cfg.height
     local limit = math.max(cfg.limit, band and band[2] or 0)
     local unit = width / limit
@@ -44,14 +44,18 @@ local function gauge(draw, cfg, x, y, width, band, value)
         draw:AddRectFilled({x + band[1] * unit, y}, {x + band[2] * unit, y + h}, im.GetColorU32(c.band), 1)
     end
     local mx = x + math.min(value, limit) * unit
-    local col = im.GetColorU32(c.marker)
+    local col = im.GetColorU32(markerColor or c.marker)
     draw:AddLine({mx, y - 1}, {mx, y + h + 2}, col, 2)
     draw:AddTriangleFilled({mx - 4, y - 6}, {mx + 4, y - 6}, {mx, y - 1}, col)
 end
 
+-- Keep the existing palette keys so saved yellow and red swatches carry over.
+local statusColors = {near='near', far='near', outside='far', inside='inside', neutral='neutral'}
+
 function hud.draw(ui, cfg, distance, target, profile, now)
     local c, band = cfg.colors, cfg.bands[profile]
     local status, caption = profiles.evaluate(distance, band)
+    local color = c[statusColors[status]]
     local value = profiles.marker(ui.marker, distance, tostring(target) .. profile, status, now, cfg.smooth)
     local label = ('%.1f y'):format(distance)
     local standard, minimal = cfg.layout == 'Standard', cfg.layout == 'Minimal'
@@ -84,16 +88,16 @@ function hud.draw(ui, cfg, distance, target, profile, now)
         local x, y = im.GetCursorScreenPos()
         local draw = im.GetWindowDrawList()
         local row = standard and y or y + (h - line) / 2
-        if label ~= '' then text(draw, x + w - labelWidth, row, c[status], label) end
+        if label ~= '' then text(draw, x + w - labelWidth, row, color, label) end
         if standard then
             if title ~= '' then text(draw, x, y, c.neutral, title) end
             gauge(draw, cfg, x, y + header + 9, w, band, value)
             if band then
-                text(draw, x, y + h - line, c[status], caption)
+                text(draw, x, y + h - line, color, caption)
                 text(draw, x + w - im.CalcTextSize(limits), y + h - line, c.neutral, limits)
             end
         elseif not minimal then
-            gauge(draw, cfg, x, y + (h - cfg.height) / 2 + 2, w - reserve, band, value)
+            gauge(draw, cfg, x, y + (h - cfg.height) / 2 + 2, w - reserve, band, value, label == '' and band and color or nil)
         end
         im.InvisibleButton('##move', {w, h})
         if not cfg.locked and im.IsItemClicked(1) then ui.open[1] = true end

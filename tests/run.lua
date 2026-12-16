@@ -21,7 +21,10 @@ for _, b in pairs(p.bounds) do
     assert(p.evaluate(b[1], b) == 'inside' and p.evaluate(b[2], b) == 'inside')
     assert(p.evaluate(b[1] - 0.01, b) == 'near' and p.evaluate(b[2] + 0.01, b) == 'far')
 end
-assert(p.evaluate(4) == 'neutral')
+assert(p.evaluate(4) == 'neutral' and p.evaluate(26) == 'neutral')
+assert(p.evaluate(25, p.bounds.bow) == 'far')
+assert(p.evaluate(25.001, p.bounds.bow) == 'outside')
+assert(p.evaluate(26, {20,30}) == 'outside')
 assert(not p.distance(nil) and not p.distance({Distance = -1}) and not p.distance({Distance = 0/0}))
 assert(p.distance({Distance = 25}) == 5)
 local marker = {}
@@ -70,12 +73,12 @@ local depth, group = 0, nil
 local function push() depth = depth + 1 end
 local function pop(n) depth = depth - (n or 1); assert(depth >= 0) end
 local draw = {}
-function draw:AddText(_, _, s) frame[s] = true end
+function draw:AddText(_, color, s) frame[s] = color end
 function draw:AddRectFilled(a,b)
     assert(a[1] < b[1] and a[2] < b[2])
     frame.bars = (frame.bars or 0) + 1
 end
-function draw:AddLine(a) frame.marker = a[1] end
+function draw:AddLine(a, _, color) frame.marker, frame.markerColor = a[1], color end
 function draw:AddTriangleFilled() assert(frame.marker) end
 for _, name in ipairs({'NoDecoration','NoMove','NoSavedSettings','NoFocusOnAppearing','NoNav','NoInputs'}) do
     _G['ImGuiWindowFlags_' .. name] = 0
@@ -92,7 +95,7 @@ local im = {
     PushID = function(k) group = k; push() end, PopID = function() group = nil; pop() end,
     PushFont = push, PopFont = pop, GetFont = noop, GetFontSize = function() return 14 end,
     GetTextLineHeight = function() return 14 end, CalcTextSize = function(s) return #s * 7,14 end,
-    GetWindowDrawList = function() return draw end, GetColorU32 = function(c) return assert(c[4]) end,
+    GetWindowDrawList = function() return draw end, GetColorU32 = function(c) assert(c[4]); return c end,
     SetNextWindowSize = noop, SetNextWindowPos = noop, GetCursorScreenPos = function() return 10,8 end,
     InvisibleButton = noop, IsItemClicked = noop, IsAnyItemActive = noop,
     IsItemActive = function() return frame.drag end, GetMousePos = function() return frame.drag,20 end,
@@ -120,7 +123,7 @@ local function command(s)
 end
 assert(not command('/vrtest'))
 drawFrame()
-assert(frame.Bow and frame['8.0 y'] and frame['In range'] and frame.bars == 2)
+assert(frame.Bow and frame['8.0 y'] and frame['Sweet spot'] == cfg.colors.inside and frame.bars == 2)
 drawFrame()
 assert(calls == 1 and saves == 0)
 range = 0
@@ -131,7 +134,19 @@ drawFrame()
 assert(frame.Bow)
 now = now + 0.3
 drawFrame()
-assert(frame.Gun and frame['Too far'])
+assert(frame.Gun and frame['Too far'] == cfg.colors.near and frame['8.0 y'] == cfg.colors.near)
+target.Distance = 9
+drawFrame()
+assert(frame['Too close'] == cfg.colors.near)
+cfg.limit = 10
+target.Distance = 625
+drawFrame()
+assert(frame['25.0 y'] == cfg.colors.near)
+cfg.limit = 40
+target.Distance = 26*26
+drawFrame()
+assert(frame['Out of range'] == cfg.colors.far and frame['26.0 y'] == cfg.colors.far)
+cfg.limit, target.Distance = 25, 64
 assert(command('/vr'))
 cfg.colors.track[1] = 0.95
 drawFrame({color = 'track', swatch = '##preview'})
@@ -158,9 +173,15 @@ assert(cfg.bands.gun[1] == 4.5 and cfg.bands.gun[2] == 5.5 and frame.Crossbow)
 drawFrame({combo = 'Layout', pick = 'Compact'})
 drawFrame()
 assert(frame.marker and not frame.Crossbow)
+drawFrame({toggle = 'Show distance'})
+target.Distance = 26*26
+drawFrame()
+assert(frame.markerColor == cfg.colors.far)
+target.Distance = 64
+drawFrame({toggle = 'Show distance'})
 drawFrame({combo = 'Layout', pick = 'Minimal'})
 drawFrame()
-assert(not frame.marker and frame['8.0 y'])
+assert(not frame.marker and frame['8.0 y'] == cfg.colors.inside)
 target = nil
 drawFrame({toggle = 'Preview with sample distance'})
 assert(not frame.marker)

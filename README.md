@@ -15,6 +15,8 @@ Extract the release ZIP beside Ashita-cli.exe. The entry point should be `addons
 
 The marker shows the current distance along the track. The highlighted interval is the selected profile's preferred band. Standard shows the profile, distance, status and boundaries. Compact shows the track and distance. Minimal shows a colored distance. You can hide individual labels, resize the track, change colors and opacity, or disable smoothing.
 
+Green marks the sweet spot, including both endpoints. Yellow means too close or too far for the sweet spot but still within range. Red means beyond the [HorizonXI ranged attack limit](https://horizonffxi.wiki/Distance) of 25 yalms, even if a custom band extends farther. In Compact with distance hidden, the marker carries the status color. Changing **Scale end** only changes the gauge.
+
 The default scale runs from zero to 25 yalms. The scale expands if the upper boundary exceeds the configured scale end. The marker stops at the edge while the number continues. Status uses the full distance before rounding and changes immediately at either boundary. Smoothing only affects marker movement within the same state.
 
 ### Starting profiles
@@ -28,7 +30,7 @@ The default scale runs from zero to 25 yalms. The scale expands if the upper bou
 
 These are estimates from the historical 100% samples in the [HorizonXI distance table](https://horizonffxi.wiki/Distance). The throwing column has just one such sample at 1 yalm, so its lower limit is assumed. Exact post-rebase boundaries remain unverified. VanaRange uses the same raw target distance as Ashita Distance. It does not apply target-size corrections or predict accuracy, attack or damage.
 
-Open **Ranges** to change either endpoint in 0.1-yalm increments. Both endpoints count as in range. Moving one past the other moves the opposite endpoint to preserve a nonempty band. **Default** resets one profile. Under **Colors**, click the swatch for Current, Original and Default. Original returns to the color at popup open.
+Open **Ranges** to change either endpoint in 0.1-yalm increments. Moving one past the other moves the opposite endpoint to preserve a nonempty band. **Default** resets one profile. Under **Colors**, click the swatch for Current, Original and Default. Original returns to the color at popup open.
 
 ## Automatic profiles
 
