@@ -103,8 +103,9 @@ local im = {
     GetTextLineHeight = function() return 14 end, CalcTextSize = function(s) return #s * 7,14 end,
     GetWindowDrawList = function() return draw end, GetColorU32 = function(c) assert(c[4]); return c end,
     SetNextWindowSize = noop, SetNextWindowPos = noop, GetCursorScreenPos = function() return 10,8 end,
-    InvisibleButton = noop, IsItemClicked = noop, IsAnyItemActive = noop,
-    IsItemActive = function() return frame.drag end, GetMousePos = function() return frame.drag,20 end,
+    InvisibleButton = function(id) frame.item = id end, IsItemClicked = noop, IsAnyItemActive = noop,
+    IsItemActive = function() return frame.drag and (not frame.only or frame.only == frame.item) end,
+    GetMousePos = function() return frame.drag, frame.mouseY or 20 end,
     Separator = noop, SameLine = noop, SetNextItemWidth = noop, TextUnformatted = noop,
     InputText = function(_,buf) if frame.name then buf[1] = frame.name; return true end end,
     ColorEdit4 = noop, BeginCombo = function(s) return frame.combo == s end, EndCombo = noop,
@@ -346,9 +347,41 @@ local savedRoster=roster
 roster={}
 drawFrame()
 assert(not frame['Songs   10.0 y'])
+-- Preview uses the same party hitbox and saved coordinates while solo.
+target=nil
+command('/vr')
+drawFrame({toggle='Preview with sample distance'})
+drawFrame()
+assert(frame['Demo / Songs   10.0 y'] and frame['PLD  Rowan'] and frame['Out  13.0 y'] and frame.Unknown)
+local function dragParty()
+    drawFrame({drag=40, mouseY=310, only='##moveParty'})
+    drawFrame({drag=100, mouseY=330, only='##moveParty'})
+    drawFrame()
+end
+command('/vr lock')
+dragParty()
+assert(cfg.partyX==30 and cfg.partyY==300)
+command('/vr unlock')
+local before=saves
+dragParty()
+assert(cfg.partyX==90 and cfg.partyY==320 and cfg.x==30 and cfg.y==90 and saves==before+1)
+drawFrame({toggle='Hide out of range'})
+drawFrame({toggle='Hide unknown'})
+drawFrame({combo='Party coverage',pick='Auto'})
+drawFrame()
+assert(frame['Demo / Phantom Roll   8.0 y'])
+assert(frame['PLD  Rowan'] and not frame['WHM  Iris'] and not frame.Unknown)
+drawFrame({combo='Party coverage',pick='Off'})
+drawFrame()
+assert(not frame['PLD  Rowan'])
+drawFrame({combo='Party coverage',pick='Songs'})
 roster=savedRoster
 drawFrame()
-assert(frame['Songs   10.0 y'])
+assert(frame['PLD  Rowan'] and not frame['WAR  Alice'])
+command('/vr')
+drawFrame()
+assert(frame['Songs   10.0 y'] and frame['WAR  Alice'] and not frame['PLD  Rowan'])
+assert(cfg.partyX==90 and cfg.partyY==320)
 settings.logged_in=false
 drawFrame()
 assert(not frame['Songs   10.0 y'] and not frame.Spellcasting and not frame.Gun)

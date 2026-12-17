@@ -161,16 +161,17 @@ function hud.draw(ui, cfg, distance, target, profile, now)
     im.PopFont()
 end
 
-function hud.party(ui, cfg)
+function hud.party(ui, cfg, demo)
+    local party = demo or ui
     local c = cfg.colors
     im.PushFont(im.GetFont(), im.GetFontSize() * cfg.scale)
     local line = im.GetTextLineHeight()+4
-    local title = ('%s   %.1f y'):format(ui.buff, ui.radius)
+    local title = ('%s   %.1f y'):format(party.buff, party.radius)
     local w = math.max(cfg.width, im.CalcTextSize(title)+10)
-    for _, member in ipairs(ui.members) do
+    for _, member in ipairs(party.members) do
         w = math.max(w, im.CalcTextSize(member.name)+im.CalcTextSize('Out  000.0 y')+18)
     end
-    local h = line*(#ui.members+1)+3
+    local h = line*(#party.members+1)+3
     im.PushStyleColor(ImGuiCol_WindowBg, c.background)
     im.PushStyleVar(ImGuiStyleVar_WindowPadding, {10,8})
     im.PushStyleVar(ImGuiStyleVar_WindowRounding, 7)
@@ -180,9 +181,9 @@ function hud.party(ui, cfg)
         local draw = im.GetWindowDrawList()
         local x,y = im.GetCursorScreenPos()
         text(draw,x,y,c.neutral,title)
-        for i, member in ipairs(ui.members) do
+        for i, member in ipairs(party.members) do
             local d = member.distance
-            local inside = d and d <= ui.radius
+            local inside = d and d <= party.radius
             local color = not d and c.neutral or inside and c.inside or c.far
             local status = d and ('%s  %.1f y'):format(inside and 'In' or 'Out',d) or 'Unknown'
             text(draw,x,y+i*line+3,c.neutral,member.name)
@@ -293,7 +294,8 @@ local function partySettings(ui,cfg)
     im.Separator()
     check(ui,cfg,'partyHideOut','Hide out of range')
     check(ui,cfg,'partyHideUnknown','Hide unknown')
-    im.TextUnformatted('Other party members only. No target needed.')
+    im.TextUnformatted('Use the sample preview to position this panel solo.')
+    if cfg.locked then im.TextUnformatted('Position locked. Use /vr unlock to drag.') end
     if im.Button('Reset party position') then cfg.partyX,cfg.partyY,ui.dirty = 30,300,true end
 end
 

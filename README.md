@@ -41,7 +41,9 @@ Open **/vr > Party**. The panel starts off. **Auto** follows COR or BRD, preferr
 
 * [Phantom Roll](https://horizonffxi.wiki/Phantom_Roll) starts at 8 yalms or 16 with [Luzaf's Ring](https://www.ffxiah.com/item/15810/luzafs-ring) in either ring slot. Force the ring setting on or off if you swap gear for rolls.
 * [Songs](https://horizonffxi.wiki/Distance) default to 10 yalms for voice and wind. Equipping a string instrument selects a separate estimate starting at 10. Set it for the song and skill you use.
-* The panel lists up to five other party members in party order with job, name, distance and In/Out. Unknown means no trustworthy local reading, including members in another zone. The panel hides when solo. It works without a target and does not change your selection.
+* The panel lists up to five other party members in party order with job, name, distance and In/Out. Unknown means no trustworthy local reading, including members in another zone. The live panel hides when solo. It works without a target and does not change your selection.
+
+To position the panel solo, enable **Preview with sample distance** with Party coverage set to any mode except Off. Use `/vr unlock` and drag the **Demo** party panel. The preview uses your radius and filters, with a sample Phantom Roll in Auto when neither job is COR or BRD. Closing settings restores live readings and keeps the position. Use `/vr lock` to lock both panels again.
 
 **Hide out of range** removes members known to be beyond the selected radius. **Hide unknown** removes members without a reliable distance. Both default to off. Enable both to show only confirmed in-range readings. The panel disappears when no rows remain and returns automatically when someone qualifies.
 

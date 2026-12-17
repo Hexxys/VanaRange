@@ -1,6 +1,6 @@
 addon.name = 'vanarange'
 addon.author = 'Hexxys'
-addon.version = '1.1.0'
+addon.version = '1.1.1'
 addon.desc = 'Target distance, sweet spots, action ranges and party buff coverage.'
 
 require('common')
@@ -90,10 +90,11 @@ ashita.events.register('d3d_present', 'vanarange_present', function()
     equipment(mem, now)
     local profile = cfg.profile == 'auto' and (ui.gear.active or 'none') or cfg.profile
     local hidden = visibility.ShouldHide(cfg)
-    if not hidden or (ui.open[1] and ui.preview) then context.poll(ui,cfg,mem,readSlot,now)
+    local preview = ui.open[1] and ui.preview
+    if not hidden or preview then context.poll(ui,cfg,mem,readSlot,now)
     else ui.nextContext = nil end
     local distance, targetId
-    if ui.open[1] and ui.preview then
+    if preview then
         distance, targetId, profile = ui.sample, 'preview', ui.example
     elseif not hidden and (profile ~= 'none' or not cfg.hide_unknown or (ui.actions and #ui.actions > 0)) then
         local index = mem:GetTarget():GetTargetIndex(0)
@@ -106,7 +107,11 @@ ashita.events.register('d3d_present', 'vanarange_present', function()
     else
         ui.marker.key, ui.drag = nil, nil
     end
-    if not hidden and ui.radius and #ui.members > 0 then hud.party(ui,cfg)
+    if preview and cfg.partyMode ~= 'Off' then
+        local demo = context.previewParty(ui, cfg)
+        hud.party(ui, cfg, demo)
+    elseif not hidden and ui.radius and #ui.members > 0 then
+        hud.party(ui, cfg)
     else ui.partyDrag = nil end
     if ui.open[1] then hud.settings(ui, cfg) else ui.preview = false end
     if ui.dirty and not ui.drag and not ui.partyDrag and (not ui.open[1] or not im.IsAnyItemActive()) then save() end
