@@ -77,6 +77,30 @@ function M.radius(cfg, main, sub, skill, hasRing)
     end
 end
 
+-- Keep demo rows separate from the live roster, even between polls.
+function M.previewParty(ui, cfg)
+    local radius, buff = ui.radius, ui.buff
+    if not radius then
+        -- Auto can be previewed without changing to a buff job.
+        radius, buff = M.radius(cfg, 'COR')
+    end
+    local demo = ui.partyDemo
+    if demo and demo.radius == radius and demo.source == buff
+        and demo.hideOut == cfg.partyHideOut and demo.hideUnknown == cfg.partyHideUnknown then
+        return demo
+    end
+    local rows = {
+        {name='PLD  Rowan', distance=radius * 0.5},
+        {name='WAR  Mira', distance=radius * 0.8},
+        {name='RNG  Kai', distance=radius},
+    }
+    if not cfg.partyHideOut then rows[#rows+1] = {name='WHM  Iris', distance=radius + 3} end
+    if not cfg.partyHideUnknown then rows[#rows+1] = {name='BLM  Sol'} end
+    ui.partyDemo = {radius=radius, buff='Demo / ' .. buff, source=buff, members=rows,
+        hideOut=cfg.partyHideOut, hideUnknown=cfg.partyHideUnknown}
+    return ui.partyDemo
+end
+
 -- The indices are for the local party only. A slot can outlive its entity during
 -- zoning, so require the same zone, matching server ID and a rendered entity.
 function M.members(party, entities, getEntity, cfg, radius)
